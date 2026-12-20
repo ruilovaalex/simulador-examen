@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador de Examen - Tercero de Bachillerato</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#1d2433;--muted:#667085;--brand:#1f5fbf;--ok:#1a8f4c;--bad:#c93a3a;--line:#dfe4ee}
+*{box-sizing:border-box}
+body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:18px;line-height:1.45}
+header{background:var(--brand);color:#fff;padding:14px 20px}
+header h1{margin:0;font-size:22px}
+header small{opacity:.85}
+main{max-width:860px;margin:0 auto;padding:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.subj{cursor:pointer;border:2px solid var(--line);border-radius:12px;padding:16px;background:#fff;text-align:left;font-size:18px}
+.subj:hover{border-color:var(--brand)}
+.subj b{display:block;font-size:19px}
+.subj span{color:var(--muted);font-size:15px}
+.subj .best{color:var(--ok);font-weight:600}
+button{font-family:inherit;font-size:18px}
+.btn{background:var(--brand);color:#fff;border:0;border-radius:10px;padding:12px 22px;cursor:pointer}
+.btn.sec{background:#e8edf7;color:var(--ink)}
+.btn:disabled{opacity:.4;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.opt{display:block;width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:10px;padding:13px 15px;margin:9px 0;cursor:pointer}
+.opt:hover{border-color:var(--brand)}
+.opt.sel{border-color:var(--brand);background:#eaf1fd}
+.opt.ok{border-color:var(--ok);background:#e6f6ec}
+.opt.bad{border-color:var(--bad);background:#fdeaea}
+.opt:disabled{cursor:default}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;color:var(--muted);font-size:16px}
+.timer{font-weight:700;color:var(--ink);font-size:20px}
+.timer.low{color:var(--bad)}
+.bar{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin-bottom:14px}
+.bar i{display:block;height:100%;background:var(--brand)}
+.exp{margin-top:12px;padding:12px;border-radius:10px;background:#fff8e1;border:1px solid #f1deaa;font-size:16px}
+.big{font-size:54px;font-weight:800;margin:6px 0}
+.g{color:var(--ok)}.r{color:var(--bad)}
+.rev{border-top:1px solid var(--line);padding:12px 0}
+.rev .q{font-weight:600}
+.tag{font-size:14px;color:var(--muted)}
+select{font-size:18px;padding:8px;border-radius:8px;border:1px solid var(--line)}
+.nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.nav button{width:38px;height:38px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:15px}
+.nav button.done{background:#cfe0fb;border-color:var(--brand)}
+.nav button.cur{outline:3px solid var(--brand)}
+</style>
+</head>
+<body>
+<header><h1>Simulador de Examen</h1><small>Tercero de Bachillerato · Práctica por materia (preguntas de práctica, no son las del examen real)</small></header>
+<main id="app"></main>
+
+<script>
+/* ============ BANCO DE PREGUNTAS ============
+   Q(materia, pregunta, correcta, [incorrectas], explicación)  */
+const BANK=[];
+const Q=(m,q,c,w,e)=>BANK.push({m,q,o:[c,...w],e});
+
+const SUBJECTS={
+ fisica:{n:'Física',t:35},
+ matematica:{n:'Matemática',t:40},
+ lengua:{n:'Lengua y Literatura',t:30},
+ biologia:{n:'Biología',t:40},
+ quimica:{n:'Química',t:40},
+ historia:{n:'Historia',t:40},
+ ingles:{n:'Inglés',t:40},
+ emprendimiento:{n:'Emprendimiento y Gestión',t:40},
+ civica:{n:'Cívica',t:40}
+};
+
+/* ---------- FÍSICA ---------- */
+Q('fisica','Un auto recorre 150 m en 10 s con velocidad constante. ¿Cuál es su rapidez?','15 m/s',['1,5 m/s','150 m/s','60 m/s'],'v = d / t = 150 / 10 = 15 m/s.');
+Q('fisica','Un móvil parte del reposo y alcanza 20 m/s en 5 s. ¿Cuál es su aceleración?','4 m/s²',['100 m/s²','0,25 m/s²','15 m/s²'],'a = (vf − vi) / t = (20 − 0) / 5 = 4 m/s².');
+Q('fisica','¿Cuál es el valor aproximado de la aceleración de la gravedad en la Tierra?','9,8 m/s²',['98 m/s²','0,98 m/s²','1,6 m/s²'],'g ≈ 9,8 m/s² (la Luna tiene 1,6 m/s²).');
+Q('fisica','Un objeto cae libremente desde el reposo durante 3 s (usa g = 10 m/s²). ¿Qué velocidad alcanza?','30 m/s',['13 m/s','3,3 m/s','45 m/s'],'v = g·t = 10 × 3 = 30 m/s.');
+Q('fisica','Un objeto cae libremente 2 s desde el reposo (g = 10 m/s²). ¿Qué distancia recorre?','20 m',['10 m','40 m','5 m'],'h = ½·g·t² = ½ × 10 × 4 = 20 m.');
+Q('fisica','Según la segunda ley de Newton, ¿qué fuerza actúa sobre un cuerpo de 5 kg con aceleración de 3 m/s²?','15 N',['1,67 N','8 N','0,6 N'],'F = m·a = 5 × 3 = 15 N.');
+Q('fisica','La ley de la inercia (primera ley de Newton) dice que un cuerpo…','permanece en reposo o en movimiento rectilíneo uniforme si la fuerza neta es cero',['siempre se detiene por sí solo','acelera siempre que se mueve','solo cambia su masa al moverse'],'Sin fuerza neta no hay cambio en el estado de movimiento.');
+Q('fisica','La tercera ley de Newton establece que…','a toda acción le corresponde una reacción igual y de sentido contrario',['la fuerza es igual a masa por aceleración','todo cuerpo mantiene su velocidad','la energía no se crea ni se destruye'],'Las fuerzas de acción y reacción actúan sobre cuerpos distintos.');
+Q('fisica','¿Cuál es el peso de un cuerpo de 10 kg? (g = 9,8 m/s²)','98 N',['10 N','9,8 N','980 N'],'P = m·g = 10 × 9,8 = 98 N.');
+Q('fisica','Una fuerza de 20 N mueve un objeto 5 m en su misma dirección. ¿Qué trabajo realiza?','100 J',['4 J','25 J','15 J'],'W = F·d = 20 × 5 = 100 J.');
+Q('fisica','¿Cuál es la energía cinética de un cuerpo de 2 kg que se mueve a 3 m/s?','9 J',['6 J','18 J','3 J'],'Ec = ½·m·v² = ½ × 2 × 9 = 9 J.');
+Q('fisica','¿Cuál es la energía potencial gravitatoria de 4 kg a 5 m de altura? (g = 10 m/s²)','200 J',['20 J','9 J','50 J'],'Ep = m·g·h = 4 × 10 × 5 = 200 J.');
+Q('fisica','Se realizan 600 J de trabajo en 3 s. ¿Cuál es la potencia?','200 W',['1800 W','203 W','20 W'],'P = W / t = 600 / 3 = 200 W.');
+Q('fisica','¿Cuál es la unidad de fuerza en el Sistema Internacional?','Newton (N)',['Joule (J)','Watt (W)','Pascal (Pa)'],'1 N = 1 kg·m/s².');
+Q('fisica','Un circuito tiene 12 V y una resistencia de 4 Ω. ¿Cuál es la corriente?','3 A',['48 A','8 A','0,33 A'],'Ley de Ohm: I = V / R = 12 / 4 = 3 A.');
+Q('fisica','Dos resistencias de 3 Ω y 5 Ω están en serie. ¿Cuál es la resistencia total?','8 Ω',['15/8 Ω','2 Ω','15 Ω'],'En serie se suman: 3 + 5 = 8 Ω.');
+Q('fisica','Dos resistencias de 6 Ω y 3 Ω están en paralelo. ¿Cuál es la resistencia equivalente?','2 Ω',['9 Ω','4,5 Ω','18 Ω'],'(6×3)/(6+3) = 18/9 = 2 Ω.');
+Q('fisica','Un aparato funciona a 110 V con 2 A. ¿Cuál es su potencia?','220 W',['55 W','112 W','108 W'],'P = V·I = 110 × 2 = 220 W.');
+Q('fisica','Un péndulo tiene periodo de 0,5 s. ¿Cuál es su frecuencia?','2 Hz',['0,5 Hz','0,2 Hz','5 Hz'],'f = 1 / T = 1 / 0,5 = 2 Hz.');
+Q('fisica','Una onda tiene longitud de onda de 2 m y frecuencia de 5 Hz. ¿Cuál es su velocidad?','10 m/s',['2,5 m/s','0,4 m/s','7 m/s'],'v = λ·f = 2 × 5 = 10 m/s.');
+Q('fisica','Según la ley de Coulomb, dos cargas eléctricas de signos opuestos…','se atraen',['se repelen','no interactúan','se anulan siempre'],'Cargas iguales se repelen; opuestas se atraen.');
+Q('fisica','¿A cuántos m/s equivalen 72 km/h?','20 m/s',['72 m/s','7,2 m/s','259 m/s'],'72 ÷ 3,6 = 20 m/s.');
+Q('fisica','En una gráfica posición-tiempo, una línea recta inclinada indica…','velocidad constante (MRU)',['aceleración constante','reposo','caída libre'],'Pendiente constante = velocidad constante.');
+Q('fisica','Una fuerza de 200 N actúa sobre 0,5 m². ¿Cuál es la presión?','400 Pa',['100 Pa','200,5 Pa','0,0025 Pa'],'P = F / A = 200 / 0,5 = 400 Pa.');
+Q('fisica','El principio de Arquímedes dice que el empuje sobre un cuerpo sumergido es igual…','al peso del fluido que desaloja',['a la masa del cuerpo','a la presión atmosférica','al volumen del recipiente'],'E = ρ·g·V (peso del fluido desalojado).');
+Q('fisica','Un objeto de 500 g ocupa 250 cm³. ¿Cuál es su densidad?','2 g/cm³',['0,5 g/cm³','125 g/cm³','750 g/cm³'],'ρ = m / V = 500 / 250 = 2 g/cm³.');
+Q('fisica','En una caída libre sin rozamiento, la energía mecánica…','se conserva',['aumenta siempre','disminuye siempre','se vuelve cero'],'La energía potencial se transforma en cinética y la suma es constante.');
+Q('fisica','¿Cuál es la cantidad de movimiento de un cuerpo de 3 kg que va a 4 m/s?','12 kg·m/s',['7 kg·m/s','0,75 kg·m/s','1,33 kg·m/s'],'p = m·v = 3 × 4 = 12 kg·m/s.');
+Q('fisica','En un lanzamiento vertical hacia arriba, en el punto más alto la velocidad es…','cero',['máxima','igual a la inicial','negativa y máxima'],'En la altura máxima el objeto se detiene un instante antes de caer.');
+Q('fisica','¿Cuál es la unidad del calor en el Sistema Internacional?','Joule (J)',['Kelvin (K)','Newton (N)','Hertz (Hz)'],'El calor es energía; en el SI se mide en joules.');
+
+/* ---------- MATEMÁTICA ---------- */
+Q('matematica','Resuelve: 2x + 6 = 14','x = 4',['x = 10','x = 3','x = 8'],'2x = 8 → x = 4.');
+Q('matematica','Las soluciones de x² − 5x + 6 = 0 son…','x = 2 y x = 3',['x = 1 y x = 6','x = −2 y x = −3','x = 5 y x = 1'],'(x−2)(x−3) = 0.');
+Q('matematica','¿Cuál es la pendiente de la recta que pasa por (1, 2) y (3, 6)?','2',['4','1/2','3'],'m = (6−2)/(3−1) = 4/2 = 2.');
+Q('matematica','¿Cuál es la ecuación de la recta con pendiente 3 que pasa por (0, −1)?','y = 3x − 1',['y = −x + 3','y = 3x + 1','y = x − 3'],'y = mx + b con m = 3 y b = −1.');
+Q('matematica','¿Cuánto vale log₂(8)?','3',['2','4','8'],'2³ = 8.');
+Q('matematica','¿Cuánto vale log₁₀(1000)?','3',['10','100','2'],'10³ = 1000.');
+Q('matematica','¿Cuánto vale sen 30°?','1/2',['√3/2','1','√2/2'],'Valor notable: sen 30° = 0,5.');
+Q('matematica','¿Cuánto vale cos 60°?','1/2',['√3/2','0','1'],'Valor notable: cos 60° = 0,5.');
+Q('matematica','¿Cuánto vale tan 45°?','1',['0','√3','1/2'],'sen 45° = cos 45°, por eso tan 45° = 1.');
+Q('matematica','En un triángulo rectángulo los catetos miden 6 y 8. ¿Cuánto mide la hipotenusa?','10',['14','48','7'],'√(36 + 64) = √100 = 10.');
+Q('matematica','¿Cuál es el área de un círculo de radio 3?','9π',['6π','3π','18π'],'A = π·r² = 9π.');
+Q('matematica','¿Cuál es el volumen de un cilindro con r = 2 y h = 5?','20π',['10π','40π','50π'],'V = π·r²·h = π × 4 × 5 = 20π.');
+Q('matematica','Al lanzar un dado, ¿cuál es la probabilidad de obtener un número par?','1/2',['1/3','1/6','2/3'],'Casos favorables: 2, 4, 6 → 3 de 6 = 1/2.');
+Q('matematica','¿Cuál es la media de 4, 6, 8, 10 y 12?','8',['7','10','9'],'Suma = 40; 40 / 5 = 8.');
+Q('matematica','¿Cuál es la mediana de 3, 7, 1, 9, 5?','5',['7','1','4,8'],'Ordenados: 1, 3, 5, 7, 9. El central es 5.');
+Q('matematica','¿Cuál es la moda de 2, 3, 3, 4, 5, 3, 6?','3',['4','2','5'],'El 3 se repite más veces.');
+Q('matematica','¿Cuál es el dominio de f(x) = √(x − 2)?','x ≥ 2',['x ≤ 2','x > 0','todos los reales'],'El radicando debe ser mayor o igual a 0.');
+Q('matematica','Calcula el límite de (x² − 4)/(x − 2) cuando x tiende a 2.','4',['0','2','no existe'],'(x−2)(x+2)/(x−2) = x + 2 → 4.');
+Q('matematica','¿Cuál es la distancia entre (0, 0) y (3, 4)?','5',['7','25','3,5'],'√(3² + 4²) = 5.');
+Q('matematica','¿Cuál es el punto medio entre (2, 4) y (6, 8)?','(4, 6)',['(8, 12)','(2, 2)','(3, 5)'],'((2+6)/2, (4+8)/2) = (4, 6).');
+Q('matematica','¿Cuánto es 5! (cinco factorial)?','120',['25','60','15'],'5 × 4 × 3 × 2 × 1 = 120.');
+Q('matematica','¿Cuántas combinaciones de 2 elementos se pueden formar con 5 elementos (C(5,2))?','10',['20','25','7'],'5! / (2!·3!) = 10.');
+Q('matematica','La suma de los ángulos interiores de un triángulo es…','180°',['360°','90°','270°'],'Siempre 180° en el plano.');
+Q('matematica','En una progresión aritmética con a₁ = 3 y d = 4, ¿cuánto vale a₅?','19',['23','15','20'],'a₅ = 3 + 4·4 = 19.');
+Q('matematica','¿Cuál es la razón de la progresión geométrica 2, 6, 18, 54…?','3',['4','2','9'],'6 / 2 = 3.');
+Q('matematica','Resuelve el sistema: x + y = 10 y x − y = 2.','x = 6, y = 4',['x = 5, y = 5','x = 7, y = 3','x = 8, y = 2'],'Sumando: 2x = 12 → x = 6; y = 4.');
+Q('matematica','¿Cuánto es el 20 % de 150?','30',['20','15','300'],'150 × 0,20 = 30.');
+Q('matematica','El desarrollo de (a + b)² es…','a² + 2ab + b²',['a² + b²','a² − 2ab + b²','2a + 2b'],'Cuadrado de un binomio.');
+Q('matematica','¿Cuál es el vértice de la parábola y = x² − 4x + 3?','(2, −1)',['(2, 1)','(−2, −1)','(4, 3)'],'x = −b/2a = 2; y = 4 − 8 + 3 = −1.');
+Q('matematica','Resuelve la inecuación: 3x − 4 > 5','x > 3',['x < 3','x > 1/3','x > 9'],'3x > 9 → x > 3.');
+
+/* ---------- LENGUA Y LITERATURA ---------- */
+Q('lengua','¿Cuál es el sujeto en la oración: "Los estudiantes leen un libro"?','Los estudiantes',['leen','un libro','leen un libro'],'El sujeto es quien realiza la acción.');
+Q('lengua','Una palabra aguda lleva tilde cuando termina en…','n, s o vocal',['cualquier consonante','solo en r','nunca lleva tilde'],'Canción, sofá, jamás; pero "reloj" no lleva tilde.');
+Q('lengua','Las palabras esdrújulas…','llevan tilde siempre',['no llevan tilde','llevan tilde solo si terminan en n','llevan tilde solo al final'],'Ejemplos: teléfono, música, rápido.');
+Q('lengua','"Tus ojos son dos luceros" es un ejemplo de…','metáfora',['hipérbole','onomatopeya','antítesis'],'Identifica una cosa con otra sin usar "como".');
+Q('lengua','"Te lo he dicho un millón de veces" es un ejemplo de…','hipérbole',['metáfora','personificación','símil'],'Exageración intencional.');
+Q('lengua','El género literario que se escribe para ser representado en un escenario es el…','dramático',['lírico','narrativo','epistolar'],'Obras de teatro: tragedia, comedia, drama.');
+Q('lengua','El género lírico expresa principalmente…','sentimientos y emociones',['hechos históricos','diálogos teatrales','instrucciones'],'Poemas, odas, sonetos.');
+Q('lengua','Un sinónimo de "efímero" es…','pasajero',['eterno','pesado','claro'],'Efímero: que dura poco tiempo.');
+Q('lengua','Un antónimo de "generoso" es…','avaro',['amable','rico','alegre'],'Generoso da sin esperar; avaro acumula.');
+Q('lengua','El narrador que cuenta la historia usando "yo" es un narrador en…','primera persona',['segunda persona','tercera persona','omnisciente'],'El narrador es parte de la historia.');
+Q('lengua','¿Cuál es el plural correcto de "lápiz"?','lápices',['lápizes','lápiz','lápises'],'Las palabras terminadas en z cambian a c + es.');
+Q('lengua','En "Ella canta hermoso", la palabra "canta" es un…','verbo',['sustantivo','adjetivo','adverbio'],'Expresa la acción.');
+
+/* ---------- BIOLOGÍA ---------- */
+Q('biologia','La unidad básica de estructura y función de los seres vivos es…','la célula',['el tejido','el órgano','el átomo'],'Todos los seres vivos están formados por células.');
+Q('biologia','¿Qué organelo produce la mayor parte de la energía (ATP) de la célula?','Mitocondria',['Ribosoma','Núcleo','Lisosoma'],'Realiza la respiración celular.');
+Q('biologia','¿Dónde se encuentra el material genético en una célula eucariota?','En el núcleo',['En el ribosoma','En la membrana','En el aparato de Golgi'],'El ADN está en el núcleo.');
+Q('biologia','Los ribosomas se encargan de…','sintetizar proteínas',['producir energía','digerir sustancias','almacenar agua'],'Traducen el ARN mensajero en proteínas.');
+Q('biologia','La fotosíntesis ocurre en…','los cloroplastos',['las mitocondrias','el núcleo','los lisosomas'],'Contienen clorofila para captar luz.');
+Q('biologia','Los productos de la fotosíntesis son…','glucosa y oxígeno',['dióxido de carbono y agua','proteínas y grasas','ATP y nitrógeno'],'6CO₂ + 6H₂O + luz → C₆H₁₂O₆ + 6O₂.');
+Q('biologia','La mitosis produce…','dos células hijas idénticas',['cuatro células distintas','gametos','una célula con la mitad de cromosomas'],'Sirve para crecimiento y reparación.');
+Q('biologia','La meiosis produce…','cuatro células con la mitad de cromosomas',['dos células idénticas','una célula diploide','células musculares'],'Forma los gametos.');
+Q('biologia','El genotipo es…','el conjunto de genes de un individuo',['la apariencia externa','el tipo de ecosistema','la dieta de un organismo'],'El fenotipo es lo que se observa.');
+Q('biologia','En una cadena trófica, los productores son…','las plantas y algas',['los herbívoros','los carnívoros','los descomponedores'],'Producen su propio alimento por fotosíntesis.');
+Q('biologia','Según Darwin, la evolución ocurre principalmente por…','selección natural',['generación espontánea','uso y desuso','cambios voluntarios'],'Sobreviven y se reproducen los mejor adaptados.');
+Q('biologia','El órgano que bombea la sangre en el sistema circulatorio es…','el corazón',['el pulmón','el hígado','el riñón'],'Impulsa la sangre por arterias y venas.');
+
+/* ---------- QUÍMICA ---------- */
+Q('quimica','¿Cuál es el símbolo químico del sodio?','Na',['S','So','Sd'],'Na viene del latín natrium.');
+Q('quimica','¿Cuál es el símbolo químico del hierro?','Fe',['Hi','Ir','H'],'Fe viene del latín ferrum.');
+Q('quimica','El número atómico indica la cantidad de…','protones',['neutrones','electrones de valencia','nucleones'],'Identifica al elemento.');
+Q('quimica','Una solución con pH 3 es…','ácida',['básica','neutra','alcalina'],'pH menor a 7 es ácido.');
+Q('quimica','Un enlace iónico se forma por…','transferencia de electrones',['compartir electrones','compartir protones','fusión de núcleos'],'Ejemplo: NaCl.');
+Q('quimica','Un enlace covalente se forma por…','compartir electrones',['transferir electrones','perder protones','atraer neutrones'],'Ejemplo: H₂O.');
+Q('quimica','¿Cuál es la fórmula del agua?','H₂O',['HO₂','H₂O₂','OH'],'Dos hidrógenos y un oxígeno.');
+Q('quimica','Los gases nobles se caracterizan por…','ser muy poco reactivos',['ser muy reactivos','ser metales líquidos','formar sales fácilmente'],'Tienen su capa de valencia completa.');
+Q('quimica','Un ejemplo de cambio químico es…','la oxidación del hierro',['derretir hielo','romper un vaso','evaporar agua'],'Se forma una sustancia nueva (óxido).');
+Q('quimica','Un mol de cualquier sustancia contiene…','6,022 × 10²³ partículas',['6,022 × 10¹⁰ partículas','1000 partículas','100 g siempre'],'Número de Avogadro.');
+Q('quimica','Los elementos de un mismo grupo de la tabla periódica tienen…','igual número de electrones de valencia',['igual número atómico','igual masa','igual número de neutrones'],'Por eso tienen propiedades similares.');
+Q('quimica','La sal de mesa tiene como fórmula…','NaCl',['KCl','NaOH','CaCO₃'],'Cloruro de sodio.');
+
+/* ---------- HISTORIA ---------- */
+Q('historia','¿En qué fecha se dio el Primer Grito de Independencia en Quito?','10 de agosto de 1809',['24 de mayo de 1822','9 de octubre de 1820','10 de agosto de 1822'],'Quito fue la "Luz de América".');
+Q('historia','La Batalla de Pichincha, que selló la independencia de Quito, ocurrió el…','24 de mayo de 1822',['10 de agosto de 1809','9 de octubre de 1820','28 de mayo de 1830'],'Antonio José de Sucre derrotó a las fuerzas realistas.');
+Q('historia','La Revolución Liberal de Ecuador (1895) fue liderada por…','Eloy Alfaro',['Gabriel García Moreno','Juan José Flores','Vicente Rocafuerte'],'Separó la Iglesia del Estado.');
+Q('historia','La Revolución Francesa comenzó en el año…','1789',['1492','1810','1914'],'Con la toma de la Bastilla.');
+Q('historia','La Primera Guerra Mundial se desarrolló entre…','1914 y 1918',['1939 y 1945','1900 y 1905','1950 y 1953'],'Se inició con el asesinato del archiduque Francisco Fernando.');
+Q('historia','La Segunda Guerra Mundial se desarrolló entre…','1939 y 1945',['1914 y 1918','1929 y 1935','1945 y 1960'],'Terminó con la rendición de Alemania y Japón.');
+Q('historia','La Guerra Fría enfrentó principalmente a…','Estados Unidos y la Unión Soviética',['Alemania y Francia','China y Japón','Inglaterra y España'],'Fue una confrontación política, económica y militar sin guerra directa.');
+Q('historia','El Muro de Berlín cayó en…','1989',['1945','1961','1999'],'Simbolizó el fin de la Guerra Fría.');
+Q('historia','La capital del Tawantinsuyo (Imperio inca) era…','Cusco',['Quito','Machu Picchu','Lima'],'Cusco era el centro político y religioso.');
+Q('historia','La Revolución Industrial comenzó en…','Inglaterra',['Francia','Estados Unidos','Alemania'],'A mediados del siglo XVIII, con la máquina de vapor.');
+Q('historia','Cristóbal Colón llegó a América en…','1492',['1500','1453','1521'],'El 12 de octubre de 1492.');
+Q('historia','La actual Constitución del Ecuador fue aprobada en…','2008',['1998','1979','2015'],'Se redactó en Montecristi.');
+
+/* ---------- INGLÉS ---------- */
+Q('ingles','Choose the correct form: "She ___ to school every day."','goes',['go','going','gone'],'Third person singular in present simple adds -s/-es.');
+Q('ingles','Choose the correct sentence (present perfect):','I have finished my homework.',['I have finish my homework.','I finished have my homework.','I has finished my homework.'],'have + past participle.');
+Q('ingles','Past simple of "go" is…','went',['goed','gone','going'],'Irregular verb: go – went – gone.');
+Q('ingles','Past participle of "write" is…','written',['wrote','writed','writing'],'write – wrote – written.');
+Q('ingles','"I have lived here ___ 2020."','since',['for','ago','during'],'Use "since" with a starting point, "for" with a period.');
+Q('ingles','"She has been studying ___ three hours."','for',['since','from','at'],'"For" is used with a length of time.');
+Q('ingles','The comparative of "good" is…','better',['gooder','more good','best'],'good – better – best.');
+Q('ingles','The plural of "child" is…','children',['childs','childes','childrens'],'Irregular plural.');
+Q('ingles','"If it rains tomorrow, we ___ at home."','will stay',['would stay','stayed','staying'],'First conditional: if + present, will + verb.');
+Q('ingles','Choose the correct question: ','Where do you live?',['Where you live?','Where does you live?','Where are you live?'],'Do + subject + verb.');
+Q('ingles','"You ___ wear a seat belt. It is the law."','must',['might','can','would'],'Must expresses obligation.');
+Q('ingles','"I saw ___ elephant at the zoo."','an',['a','the an','some'],'Use "an" before a vowel sound.');
+
+/* ---------- EMPRENDIMIENTO Y GESTIÓN ---------- */
+Q('emprendimiento','El análisis FODA estudia…','fortalezas, oportunidades, debilidades y amenazas',['finanzas, objetivos, deudas y activos','fábricas, ofertas, demanda y ahorro','fondos, orden, deuda y acciones'],'Fortalezas y debilidades son internas; oportunidades y amenazas son externas.');
+Q('emprendimiento','Utilidad (ganancia) es igual a…','ingresos − costos',['ingresos + costos','costos − ingresos','ingresos × costos'],'Si es negativa, hay pérdida.');
+Q('emprendimiento','Un costo fijo es aquel que…','no cambia con el volumen de producción',['aumenta con cada unidad producida','solo existe si se vende','es siempre cero'],'Ejemplo: el arriendo del local.');
+Q('emprendimiento','Un costo variable es…','el que cambia según lo que se produce',['el arriendo','el sueldo fijo','el seguro anual'],'Ejemplo: materia prima.');
+Q('emprendimiento','Las 4P del marketing mix son…','producto, precio, plaza y promoción',['persona, precio, plan y proyecto','producto, planta, pago y personal','precio, política, publicidad y poder'],'Son las variables que controla la empresa.');
+Q('emprendimiento','El punto de equilibrio es cuando…','los ingresos igualan a los costos',['se obtiene la máxima ganancia','no se vende nada','se cierra el negocio'],'No hay ganancia ni pérdida.');
+Q('emprendimiento','El mercado meta es…','el grupo de clientes al que se dirige el negocio',['el lugar donde se compra la materia prima','el total de competidores','el local comercial'],'Se define por edad, gustos, ubicación, ingresos, etc.');
+Q('emprendimiento','Un plan de negocios sirve para…','organizar y evaluar la viabilidad de una idea',['pagar impuestos','contratar personal únicamente','cerrar la empresa'],'Describe mercado, finanzas, operación y estrategia.');
+Q('emprendimiento','Una persona emprendedora se caracteriza por…','identificar oportunidades y asumir riesgos para crear algo nuevo',['evitar cualquier riesgo','esperar instrucciones siempre','copiar sin cambios'],'Innovación, iniciativa y perseverancia.');
+Q('emprendimiento','Innovar significa…','introducir algo nuevo o mejorado',['repetir lo mismo','imitar sin cambios','eliminar productos'],'Puede ser un producto, proceso o servicio.');
+
+/* ---------- CÍVICA ---------- */
+Q('civica','Las funciones del Estado ecuatoriano son…','Ejecutiva, Legislativa, Judicial, Electoral y de Transparencia y Control Social',['Ejecutiva, Legislativa y Judicial únicamente','Presidencial, Militar y Judicial','Municipal, Provincial y Nacional'],'La Constitución de 2008 incorporó cinco funciones.');
+Q('civica','La norma jurídica suprema del Ecuador es…','la Constitución',['el Código Civil','la Ordenanza Municipal','el Reglamento Escolar'],'Todas las demás normas deben respetarla.');
+Q('civica','En Ecuador el voto es obligatorio para…','las personas de 18 a 65 años',['solo mayores de 65 años','solo jóvenes de 16 y 17 años','nadie'],'Para personas de 16-17 años y mayores de 65, es facultativo.');
+Q('civica','La democracia es un sistema en el que…','el poder reside en el pueblo',['gobierna una sola persona','gobiernan los militares','el poder es hereditario'],'Se ejerce mediante elecciones y participación.');
+Q('civica','Un deber ciudadano es…','pagar impuestos y respetar las leyes',['ignorar las normas','evitar votar siempre','no cuidar el ambiente'],'Los deberes permiten la convivencia y el bien común.');
+Q('civica','Los derechos humanos son…','universales, inalienables e indivisibles',['solo para algunas personas','temporales','concedidos solo por el gobierno'],'Pertenecen a toda persona sin discriminación.');
+Q('civica','La interculturalidad consiste en…','el respeto y diálogo entre culturas distintas',['imponer una sola cultura','separar a los grupos','eliminar tradiciones'],'Ecuador es un Estado intercultural y plurinacional.');
+Q('civica','Resolver un conflicto de forma pacífica implica…','dialogar y buscar acuerdos',['gritar para imponer la razón','evitar hablar siempre','usar la fuerza'],'La mediación y el diálogo fortalecen la convivencia.');
+Q('civica','Un valor fundamental para la convivencia es…','el respeto',['la indiferencia','la violencia','la discriminación'],'Respeto a las personas, normas y diferencias.');
+Q('civica','La participación ciudadana permite…','intervenir en las decisiones públicas',['no opinar sobre los asuntos públicos','evitar toda organización','delegar todo a una sola persona'],'Se ejerce votando, en consultas, veedurías y organizaciones.');
+
+/* ============ LÓGICA DEL SIMULADOR ============ */
+const $=s=>document.querySelector(s);
+const app=$('#app');
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const store={get(){try{return JSON.parse(localStorage.getItem('simExamen')||'{}')}catch(e){return{}}},set(v){try{localStorage.setItem('simExamen',JSON.stringify(v))}catch(e){}}};
+let S=null, timerId=null;
+
+function home(){
+  clearInterval(timerId);S=null;
+  const hist=store.get();
+  let h='<div class="card"><b>¿Cómo funciona?</b><br>Elige una materia. Hay dos modos: <b>Práctica</b> (te dice al instante si acertaste y por qué) y <b>Examen</b> (con tiempo, sin ver respuestas hasta el final, nota sobre 10).</div><div class="grid">';
+  for(const k in SUBJECTS){
+    const n=BANK.filter(q=>q.m===k).length, best=hist[k];
+    h+=`<button class="subj" onclick="setup('${k}')"><b>${SUBJECTS[k].n}</b><span>${n} preguntas</span>${best!=null?`<br><span class="best">Mejor nota: ${best}/10</span>`:''}</button>`;
+  }
+  h+=`<button class="subj" onclick="setup('todas')"><b>Todas las materias</b><span>${BANK.length} preguntas mezcladas</span></button></div>`;
+  app.innerHTML=h;
+}
+
+function setup(k){
+  const pool=k==='todas'?BANK:BANK.filter(q=>q.m===k);
+  const name=k==='todas'?'Todas las materias':SUBJECTS[k].n;
+  const defMin=k==='todas'?40:SUBJECTS[k].t;
+  const opts=[10,20,30].filter(n=>n<pool.length).concat([pool.length]);
+  app.innerHTML=`<div class="card"><h2 style="margin-top:0">${name}</h2>
+  <p>Cantidad de preguntas: <select id="cnt">${opts.map(n=>`<option value="${n}">${n===pool.length?'Todas ('+n+')':n}</option>`).join('')}</select></p>
+  <p>Tiempo (solo modo Examen): <select id="min">${[10,20,30,35,40,60].map(n=>`<option ${n===defMin?'selected':''}>${n}</option>`).join('')}</select> minutos</p>
+  <div class="row"><button class="btn" onclick="start('${k}','practica')">Modo Práctica</button><button class="btn" onclick="start('${k}','examen')">Modo Examen</button><button class="btn sec" onclick="home()">Volver</button></div></div>`;
+}
+
+function start(k,mode,custom){
+  const pool=k==='todas'?BANK:BANK.filter(q=>q.m===k);
+  let qs;
+  if(custom){qs=custom}else{
+    const n=+$('#cnt').value;
+    qs=shuffle(pool).slice(0,n);
+  }
+  qs=qs.map(q=>{const correct=q.o[0];const o=shuffle(q.o);return{...q,o,a:o.indexOf(correct)}});
+  const min=custom?(S&&S.min)||30:+$('#min').value;
+  S={k,mode,qs,i:0,ans:Array(qs.length).fill(null),checked:Array(qs.length).fill(false),min,left:min*60};
+  if(mode==='examen'){clearInterval(timerId);timerId=setInterval(tick,1000)}
+  render();
+}
+
+function tick(){S.left--;const t=$('#tm');if(t){t.textContent=fmt(S.left);t.classList.toggle('low',S.left<=60)}if(S.left<=0){clearInterval(timerId);finish(true)}}
+const fmt=s=>{s=Math.max(0,s);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+
+function render(){
+  const q=S.qs[S.i],ex=S.mode==='examen',chk=S.checked[S.i],last=S.i===S.qs.length-1;
+  const pct=Math.round(S.ans.filter(a=>a!==null).length/S.qs.length*100);
+  let h=`<div class="top"><span>Pregunta ${S.i+1} de ${S.qs.length} · ${SUBJECTS[q.m].n}</span>${ex?`<span class="timer" id="tm">${fmt(S.left)}</span>`:'<span>Modo práctica</span>'}</div><div class="bar"><i style="width:${pct}%"></i></div><div class="card"><div class="q" style="font-size:20px;font-weight:600">${q.q}</div>`;
+  q.o.forEach((t,j)=>{
+    let c='opt';
+    if(ex){if(S.ans[S.i]===j)c+=' sel'}
+    else if(chk){if(j===q.a)c+=' ok';else if(S.ans[S.i]===j)c+=' bad'}
+    h+=`<button class="${c}" ${(!ex&&chk)?'disabled':''} onclick="pick(${j})">${String.fromCharCode(65+j)}) ${t}</button>`;
+  });
+  if(!ex&&chk)h+=`<div class="exp"><b>${S.ans[S.i]===q.a?'✅ ¡Correcto!':'❌ Incorrecto.'}</b> La respuesta correcta es: <b>${q.o[q.a]}</b>.<br>${q.e}</div>`;
+  h+=`</div><div class="row"><button class="btn sec" onclick="go(-1)" ${S.i===0?'disabled':''}>← Anterior</button>`;
+  if(ex){h+=`<button class="btn sec" onclick="go(1)" ${last?'disabled':''}>Siguiente →</button><button class="btn" onclick="confirmFinish()">Terminar examen</button>`}
+  else{h+=last&&chk?`<button class="btn" onclick="finish()">Ver resultado</button>`:`<button class="btn" onclick="go(1)" ${(!chk)?'disabled':''}>Siguiente →</button>`;h+=`<button class="btn sec" onclick="if(confirm('¿Salir de la práctica?'))home()">Salir</button>`}
+  h+='</div>';
+  if(ex){h+='<div class="nav">'+S.qs.map((_,j)=>`<button class="${S.ans[j]!==null?'done':''} ${j===S.i?'cur':''}" onclick="S.i=${j};render()">${j+1}</button>`).join('')+'</div>'}
+  app.innerHTML=h;window.scrollTo(0,0);
+}
+function pick(j){
+  if(S.mode==='practica'){if(S.checked[S.i])return;S.ans[S.i]=j;S.checked[S.i]=true}
+  else S.ans[S.i]=j;
+  render();
+}
+function go(d){S.i=Math.min(S.qs.length-1,Math.max(0,S.i+d));render()}
+function confirmFinish(){const un=S.ans.filter(a=>a===null).length;if(confirm(un?`Te faltan ${un} pregunta(s) sin responder. ¿Terminar de todos modos?`:'¿Terminar el examen?'))finish()}
+
+function finish(timeUp){
+  clearInterval(timerId);
+  const ok=S.qs.filter((q,i)=>S.ans[i]===q.a).length, total=S.qs.length;
+  const nota=Math.round(ok/total*100)/10;
+  if(S.mode==='examen'){const h=store.get();if(h[S.k]==null||nota>h[S.k]){h[S.k]=nota;store.set(h)}}
+  const wrong=S.qs.map((q,i)=>({q,i})).filter(x=>S.ans[x.i]!==x.q.a);
+  let h=`<div class="card" style="text-align:center">${timeUp?'<b class="r">¡Se acabó el tiempo!</b><br>':''}<div>Tu nota</div><div class="big ${nota>=7?'g':'r'}">${nota.toFixed(1)}<span style="font-size:24px"> / 10</span></div><div>${ok} correctas de ${total} · ${nota>=7?'¡Aprobado! 🎉':'Hay que repasar un poco más 💪'}</div>
+  <div class="row" style="justify-content:center;margin-top:16px"><button class="btn" onclick="home()">Inicio</button>${wrong.length?`<button class="btn sec" onclick="retryWrong()">Repetir solo las falladas (${wrong.length})</button>`:''}</div></div>`;
+  if(wrong.length){h+='<div class="card"><b>Repaso de lo que falló</b>';wrong.forEach(({q,i})=>{h+=`<div class="rev"><div class="tag">${SUBJECTS[q.m].n}</div><div class="q">${q.q}</div><div class="r">Tu respuesta: ${S.ans[i]===null?'(sin responder)':q.o[S.ans[i]]}</div><div class="g">Correcta: ${q.o[q.a]}</div><div class="tag">${q.e}</div></div>`});h+='</div>'}
+  app.innerHTML=h;window.scrollTo(0,0);
+  S.wrong=wrong.map(x=>x.q);
+}
+function retryWrong(){const qs=S.wrong.map(q=>({q:q.q,m:q.m,e:q.e,o:[q.o[q.a],...q.o.filter((_,j)=>j!==q.a)]}));const k=S.k,min=S.min;S={min};start(k,'practica',qs)}
+home();
+</script>
+</body>
+</html>
